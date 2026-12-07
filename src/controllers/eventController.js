@@ -378,6 +378,72 @@ const joinEvent = async (req, res) => {
   }
 };
 
+// Get Joined Events (Logged-in User)
+const getJoinedEvents = async (req, res) => {
+  try {
+    const db = getDB();
+
+    const joins = await db
+      .collection("eventJoins")
+      .find({
+        userEmail: req.user.email,
+      })
+      .sort({ joinedAt: -1 })
+      .toArray();
+
+    if (joins.length === 0) {
+      return res.status(200).json({
+        success: true,
+        count: 0,
+        data: [],
+      });
+    }
+
+    const eventIds = joins.map((join) => join.eventId);
+
+    const events = await db
+      .collection("events")
+      .find({
+        _id: { $in: eventIds },
+      })
+      .toArray();
+
+    const eventMap = new Map(
+      events.map((event) => [
+        event._id.toString(),
+        event,
+      ])
+    );
+
+    const joinedEvents = joins
+      .map((join) => {
+        const event = eventMap.get(join.eventId.toString());
+
+        if (!event) return null;
+
+        return {
+          ...event,
+          joinedAt: join.joinedAt,
+        };
+      })
+      .filter(Boolean);
+
+    res.status(200).json({
+      success: true,
+      count: joinedEvents.length,
+      data: joinedEvents,
+    });
+
+  } catch (error) {
+    console.error("Get joined events error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch joined events",
+    });
+  }
+};
+
 
 export {
   getUpcomingEvents,
@@ -387,4 +453,5 @@ export {
   updateEvent,
   deleteEvent,
   joinEvent,
+  getJoinedEvents,
 };
