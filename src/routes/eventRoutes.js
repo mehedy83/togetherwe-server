@@ -1,14 +1,15 @@
+import express from "express";
 
-const express = require("express");
-
-const {
+import {
   getUpcomingEvents,
   getRecentEvents,
-} = require("../controllers/eventController");
+  createEvent,
+} from "../controllers/eventController.js";
+import authMiddleware from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
 router.get("/upcoming", getUpcomingEvents);
 router.get("/recent", getRecentEvents);
-
-module.exports = router;
+router.post("/", authMiddleware, createEvent);
+export default router;
