@@ -1,4 +1,4 @@
-
+import { ObjectId } from "mongodb";
 import { getDB } from "../config/db.js";
 
 // Get all upcoming events
@@ -50,6 +50,46 @@ const getRecentEvents = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to fetch recent events",
+    });
+  }
+};
+
+// Get Single Event by ID
+const getEventById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event ID",
+      });
+    }
+
+    const db = getDB();
+
+    const event = await db
+      .collection("events")
+      .findOne({ _id: new ObjectId(id) });
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: event,
+    });
+
+  } catch (error) {
+    console.error("Get event error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch event",
     });
   }
 };
@@ -136,8 +176,215 @@ const createEvent = async (req, res) => {
   }
 };
 
+// Update Event (Owner Only)
+const updateEvent = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const {
+      title,
+      description,
+      eventType,
+      thumbnailUrl,
+      location,
+      eventDate,
+    } = req.body;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event ID",
+      });
+    }
+
+    const db = getDB();
+
+    const updateData = {};
+
+    if (title !== undefined) updateData.title = title.trim();
+    if (description !== undefined) updateData.description = description.trim();
+    if (eventType !== undefined) updateData.eventType = eventType;
+    if (thumbnailUrl !== undefined) updateData.thumbnailUrl = thumbnailUrl.trim();
+    if (location !== undefined) updateData.location = location.trim();
+
+    if (eventDate !== undefined) {
+      const parsedDate = new Date(eventDate);
+
+      if (
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate <= new Date()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Event date must be in the future",
+        });
+      }
+
+      updateData.eventDate = parsedDate;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No fields provided for update",
+      });
+    }
+
+    updateData.updatedAt = new Date();
+
+    const result = await db.collection("events").updateOne(
+      {
+        _id: new ObjectId(id),
+        creatorEmail: req.user.email,
+      },
+      {
+        $set: updateData,
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found or you are not the owner",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Event updated successfully",
+    });
+
+  } catch (error) {
+    console.error("Update event error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to update event",
+    });
+  }
+};
+
+// delete Event (Owner Only)
+
+const deleteEvent = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event ID",
+      });
+    }
+
+    const db = getDB();
+
+    const result = await db.collection("events").deleteOne({
+      _id: new ObjectId(id),
+      creatorEmail: req.user.email,
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found or you are not the owner",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Event deleted successfully",
+    });
+
+  } catch (error) {
+    console.error("Delete event error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete event",
+    });
+  }
+};
+
+// Join Event (Authenticated Users)
+
+const joinEvent = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event ID",
+      });
+    }
+
+    const db = getDB();
+
+    const event = await db.collection("events").findOne({
+      _id: new ObjectId(id),
+      eventDate: { $gt: new Date() },
+    });
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Upcoming event not found",
+      });
+    }
+
+    const userEmail = req.user.email;
+
+    // Check duplicate registration
+    const existingJoin = await db.collection("eventJoins").findOne({
+      eventId: new ObjectId(id),
+      userEmail,
+    });
+
+    if (existingJoin) {
+      return res.status(409).json({
+        success: false,
+        message: "You have already joined this event",
+      });
+    }
+
+    const joinData = {
+      eventId: new ObjectId(id),
+      userEmail,
+      eventTitle: event.title,
+      joinedAt: new Date(),
+    };
+
+    await db.collection("eventJoins").insertOne(joinData);
+
+    res.status(201).json({
+      success: true,
+      message: "Event joined successfully",
+    });
+
+  } catch (error) {
+    if (error.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      message: "You have already joined this event",
+    });
+  }
+    console.error("Join event error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to join event",
+    });
+  }
+};
+
+
 export {
   getUpcomingEvents,
   getRecentEvents,
+  getEventById,
   createEvent,
+  updateEvent,
+  deleteEvent,
+  joinEvent,
 };

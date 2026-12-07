@@ -11,6 +11,16 @@ const connectDB = async () => {
   try {
     await client.connect();
 
+    await db.collection("eventJoins").createIndex(
+  {
+    eventId: 1,
+    userEmail: 1,
+  },
+  {
+    unique: true,
+  }
+);
+
     console.log("MongoDB connected successfully");
   } catch (error) {
     console.error("MongoDB connection failed:", error);
