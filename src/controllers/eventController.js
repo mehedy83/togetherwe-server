@@ -383,50 +383,49 @@ const getJoinedEvents = async (req, res) => {
   try {
     const db = getDB();
 
-    const joins = await db
+    const joinedEvents = await db
       .collection("eventJoins")
-      .find({
-        userEmail: req.user.email,
-      })
-      .sort({ joinedAt: -1 })
-      .toArray();
+      .aggregate([
+        
+        {
+          $match: {
+            userEmail: req.user.email,
+          },
+        },
 
-    if (joins.length === 0) {
-      return res.status(200).json({
-        success: true,
-        count: 0,
-        data: [],
-      });
-    }
+        {
+          $lookup: {
+            from: "events",
+            localField: "eventId",
+            foreignField: "_id",
+            as: "event",
+          },
+        },
 
-    const eventIds = joins.map((join) => join.eventId);
+        {
+          $unwind: "$event",
+        },
 
-    const events = await db
-      .collection("events")
-      .find({
-        _id: { $in: eventIds },
-      })
-      .toArray();
+        {
+          $sort: {
+            "event.eventDate": 1,
+          },
+        },
 
-    const eventMap = new Map(
-      events.map((event) => [
-        event._id.toString(),
-        event,
+        {
+          $replaceRoot: {
+            newRoot: {
+              $mergeObjects: [
+                "$event",
+                {
+                  joinedAt: "$joinedAt",
+                },
+              ],
+            },
+          },
+        },
       ])
-    );
-
-    const joinedEvents = joins
-      .map((join) => {
-        const event = eventMap.get(join.eventId.toString());
-
-        if (!event) return null;
-
-        return {
-          ...event,
-          joinedAt: join.joinedAt,
-        };
-      })
-      .filter(Boolean);
+      .toArray();
 
     res.status(200).json({
       success: true,
@@ -444,6 +443,35 @@ const getJoinedEvents = async (req, res) => {
   }
 };
 
+//  Manage Events API
+
+const getManageEvents = async (req, res) => {
+  try {
+    const db = getDB();
+
+    const events = await db.collection("events")
+      .find({
+        creatorEmail: req.user.email,
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      count: events.length,
+      data: events,
+    });
+
+  } catch (error) {
+    console.error("Get manage events error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch your events",
+    });
+  }
+};
+
 
 export {
   getUpcomingEvents,
@@ -454,4 +482,5 @@ export {
   deleteEvent,
   joinEvent,
   getJoinedEvents,
+  getManageEvents,
 };

@@ -9,6 +9,7 @@ import {
   deleteEvent,
   joinEvent,
   getJoinedEvents,
+  getManageEvents,
 } from "../controllers/eventController.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 
@@ -21,5 +22,6 @@ router.patch("/:id", authMiddleware, updateEvent);
 router.delete("/:id", authMiddleware, deleteEvent); 
 router.post("/:id/join", authMiddleware, joinEvent);
 router.get("/joined", authMiddleware, getJoinedEvents);
+router.get("/manage", authMiddleware, getManageEvents);
 router.get("/:id", getEventById);
 export default router;

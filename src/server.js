@@ -9,7 +9,7 @@ import { auth } from "./config/auth.js";
 import { connectDB } from "./config/db.js";
 import eventRoutes from "./routes/eventRoutes.js";
 import authMiddleware from "./middleware/authMiddleware.js";
-
+import jwtMiddleware from "./middleware/jwtMiddleware.js";
 const app = express();
 
 // CORS configuration
@@ -34,6 +34,15 @@ app.get("/api/protected/me", authMiddleware, (req, res) => {
     user: req.user,
   });
 });
+
+app.get("/api/jwt-protected/me", jwtMiddleware, (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "JWT authentication successful!",
+    user: req.user,
+  });
+});
+
 
 // Event routes
 app.use("/api/events", eventRoutes);
