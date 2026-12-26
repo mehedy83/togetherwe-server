@@ -40,6 +40,16 @@ export const auth = betterAuth({
 
   socialProviders,
 
+  account: {
+    // Client (Vercel) and server (Render) are different sites, and
+    // browsers increasingly block the cross-site state cookie, which
+    // surfaced as ?error=state_mismatch after Google/GitHub login.
+    // State is still stored in the database and matched against the
+    // OAuth callback parameter; only the cookie re-check is skipped.
+    storeStateStrategy: "database",
+    skipStateCookieCheck: true,
+  },
+
   // FRONTEND_URL may hold several comma-separated origins (deployed
   // client + localhost). BetterAuth needs each origin separately.
   trustedOrigins: (process.env.FRONTEND_URL || "")
