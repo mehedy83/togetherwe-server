@@ -22,7 +22,7 @@ const allowedOrigins = (process.env.FRONTEND_URL || "")
 
 app.use(
   cors({
-    origin: allowedOrigins.length ? allowedOrigins : true,
+    origin: allowedOrigins.length ? allowedOrigins : ["http://localhost:3000"],
     credentials: true,
   })
 );
