@@ -1,6 +1,28 @@
 import { ObjectId } from "mongodb";
 import { getDB } from "../config/db.js";
 
+const ALLOWED_EVENT_TYPES = [
+  "Cleanup",
+  "Plantation",
+  "Donation",
+  "Education",
+  "Health",
+  "Awareness",
+  "Other",
+];
+
+const isNonEmptyString = (value) =>
+  typeof value === "string" && value.trim().length > 0;
+
+const isValidUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
 // Get all upcoming events
 const getUpcomingEvents = async (req, res) => {
   try {
@@ -107,16 +129,30 @@ const createEvent = async (req, res) => {
     } = req.body;
 
     if (
-      !title?.trim() ||
-      !description?.trim() ||
-      !eventType ||
-      !thumbnailUrl?.trim() ||
-      !location?.trim() ||
+      !isNonEmptyString(title) ||
+      !isNonEmptyString(description) ||
+      !isNonEmptyString(eventType) ||
+      !isNonEmptyString(thumbnailUrl) ||
+      !isNonEmptyString(location) ||
       !eventDate
     ) {
       return res.status(400).json({
         success: false,
         message: "All fields are required",
+      });
+    }
+
+    if (!ALLOWED_EVENT_TYPES.includes(eventType)) {
+      return res.status(400).json({
+        success: false,
+        message: `Event type must be one of: ${ALLOWED_EVENT_TYPES.join(", ")}`,
+      });
+    }
+
+    if (!isValidUrl(thumbnailUrl.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Thumbnail must be a valid image URL",
       });
     }
 
@@ -201,11 +237,41 @@ const updateEvent = async (req, res) => {
 
     const updateData = {};
 
-    if (title !== undefined) updateData.title = title.trim();
-    if (description !== undefined) updateData.description = description.trim();
-    if (eventType !== undefined) updateData.eventType = eventType;
-    if (thumbnailUrl !== undefined) updateData.thumbnailUrl = thumbnailUrl.trim();
-    if (location !== undefined) updateData.location = location.trim();
+    const stringFields = { title, description, thumbnailUrl, location };
+
+    for (const [field, value] of Object.entries(stringFields)) {
+      if (value === undefined) continue;
+
+      if (!isNonEmptyString(value)) {
+        return res.status(400).json({
+          success: false,
+          message: `${field} must be a non-empty string`,
+        });
+      }
+
+      updateData[field] = value.trim();
+    }
+
+    if (
+      thumbnailUrl !== undefined &&
+      !isValidUrl(updateData.thumbnailUrl)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Thumbnail must be a valid image URL",
+      });
+    }
+
+    if (eventType !== undefined) {
+      if (!ALLOWED_EVENT_TYPES.includes(eventType)) {
+        return res.status(400).json({
+          success: false,
+          message: `Event type must be one of: ${ALLOWED_EVENT_TYPES.join(", ")}`,
+        });
+      }
+
+      updateData.eventType = eventType;
+    }
 
     if (eventDate !== undefined) {
       const parsedDate = new Date(eventDate);
@@ -290,6 +356,12 @@ const deleteEvent = async (req, res) => {
         message: "Event not found or you are not the owner",
       });
     }
+
+    // Remove join records so Joined Events never points at a
+    // deleted event.
+    await db.collection("eventJoins").deleteMany({
+      eventId: new ObjectId(id),
+    });
 
     res.status(200).json({
       success: true,
