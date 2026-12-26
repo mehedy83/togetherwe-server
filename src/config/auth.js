@@ -40,7 +40,22 @@ export const auth = betterAuth({
 
   socialProviders,
 
-  trustedOrigins: [process.env.FRONTEND_URL].filter(Boolean),
+  // FRONTEND_URL may hold several comma-separated origins (deployed
+  // client + localhost). BetterAuth needs each origin separately.
+  trustedOrigins: (process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+
+  advanced: {
+    // Client (Vercel) and server (Render) are different sites, so the
+    // session cookie must be SameSite=None + Secure or the browser
+    // will not send it back after social login.
+    defaultCookieAttributes: {
+      sameSite: "none",
+      secure: true,
+    },
+  },
 
   hooks: {
     // Assignment password rule, enforced server-side on registration:
