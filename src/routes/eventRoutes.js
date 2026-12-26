@@ -11,17 +11,24 @@ import {
   getJoinedEvents,
   getManageEvents,
 } from "../controllers/eventController.js";
-import authMiddleware from "../middleware/authMiddleware.js";
+import jwtMiddleware from "../middleware/jwtMiddleware.js";
 
 const router = express.Router();
 
+// Public routes
 router.get("/upcoming", getUpcomingEvents);
 router.get("/recent", getRecentEvents);
-router.post("/", authMiddleware, createEvent);
-router.patch("/:id", authMiddleware, updateEvent);
-router.delete("/:id", authMiddleware, deleteEvent); 
-router.post("/:id/join", authMiddleware, joinEvent);
-router.get("/joined", authMiddleware, getJoinedEvents);
-router.get("/manage", authMiddleware, getManageEvents);
+
+// Private routes — protected with JWT validation.
+// The client sends: Authorization: Bearer <token>
+router.post("/", jwtMiddleware, createEvent);
+router.get("/joined", jwtMiddleware, getJoinedEvents);
+router.get("/manage", jwtMiddleware, getManageEvents);
+router.post("/:id/join", jwtMiddleware, joinEvent);
+router.patch("/:id", jwtMiddleware, updateEvent);
+router.delete("/:id", jwtMiddleware, deleteEvent);
+
+// Public event details (must stay after /joined and /manage)
 router.get("/:id", getEventById);
+
 export default router;
