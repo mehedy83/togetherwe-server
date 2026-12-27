@@ -13,9 +13,16 @@ import jwtMiddleware from "./middleware/jwtMiddleware.js";
 const app = express();
 
 // CORS configuration
+// FRONTEND_URL can hold one origin, or several separated by commas
+// (for example the live client plus http://localhost:3000).
+const allowedOrigins = (process.env.FRONTEND_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL,
+    origin: allowedOrigins.length ? allowedOrigins : ["http://localhost:3000"],
     credentials: true,
   })
 );
@@ -50,6 +57,28 @@ app.use("/api/events", eventRoutes);
 // Home route
 app.get("/", (req, res) => {
   res.send("TogetherWe API is running!");
+});
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found",
+  });
+});
+
+// Error handler (for example malformed JSON in a request body)
+// eslint-disable-next-line no-unused-vars
+app.use((error, req, res, next) => {
+  console.error(error);
+
+  res.status(error.status || 500).json({
+    success: false,
+    message:
+      error.status === 400
+        ? "Invalid request body"
+        : "Internal server error",
+  });
 });
 
 // Start server

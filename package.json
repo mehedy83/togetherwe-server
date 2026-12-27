@@ -1,12 +1,13 @@
 {
   "name": "togetherwe-server",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "TogetherWe API — Social Development Events Platform server (Express, MongoDB, BetterAuth with JWT)",
+  "main": "src/server.js",
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "check": "node --check src/server.js && node --check src/config/auth.js && node --check src/config/db.js && node --check src/controllers/eventController.js && node --check src/middleware/authMiddleware.js && node --check src/middleware/jwtMiddleware.js && node --check src/routes/eventRoutes.js"
   },
   "keywords": [],
   "dependencies": {
